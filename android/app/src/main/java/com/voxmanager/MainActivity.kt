@@ -10,12 +10,14 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Bundle
 import android.util.Log
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.voxmanager.data.PairedPc
 import com.voxmanager.data.ServerStore
+import com.voxmanager.ui.ConversationFragment
 import com.voxmanager.ui.KeyboardFragment
 import com.voxmanager.ui.OnboardingActivity
 import com.voxmanager.ui.SettingsActivity
@@ -30,11 +32,17 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val TAG = "MainActivity"
         private const val HTTP_PORT = 8765   // default server port for the restore phase
+        private const val PREF_TAB = "main_tab_conversation"
     }
 
     private lateinit var wifiManager: WifiKeyboardManager
     private lateinit var store: ServerStore
     private var keyboardFragment: KeyboardFragment? = null
+    private val conversationFragment = ConversationFragment()
+    private lateinit var tabDictation: TextView
+    private lateinit var tabConversation: TextView
+    /** Conversation mode needs no PC, so "couldn't reach the PC" is noise there. */
+    private var onConversationTab = false
 
     private var isConnected = false
     private var connecting = false
@@ -51,9 +59,11 @@ class MainActivity : AppCompatActivity() {
         store = ServerStore(this)
 
         keyboardFragment = KeyboardFragment().also { it.setWifiManager(wifiManager) }
-        supportFragmentManager.beginTransaction()
-            .replace(R.id.fragmentContainer, keyboardFragment!!)
-            .commit()
+        tabDictation = findViewById(R.id.tabDictation)
+        tabConversation = findViewById(R.id.tabConversation)
+        tabDictation.setOnClickListener { showTab(conversation = false) }
+        tabConversation.setOnClickListener { showTab(conversation = true) }
+        showTab(getSharedPreferences("voice_settings", Context.MODE_PRIVATE).getBoolean(PREF_TAB, false))
 
         registerNetworkCallback()
 
@@ -79,6 +89,21 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         networkCallback?.let { cb -> connectivityManager?.unregisterNetworkCallback(cb) }
+    }
+
+    /** Swap the screen below the tabs. `replace` (not hide) so the screen left gets
+     *  onPause and releases the microphone. The choice is remembered. */
+    private fun showTab(conversation: Boolean) {
+        onConversationTab = conversation
+        supportFragmentManager.beginTransaction()
+            .replace(R.id.fragmentContainer, if (conversation) conversationFragment else keyboardFragment!!)
+            .commit()
+        for ((tab, selected) in listOf(tabDictation to !conversation, tabConversation to conversation)) {
+            tab.setTextColor(ContextCompat.getColor(this, if (selected) R.color.ink else R.color.faint))
+            tab.setTypeface(null, if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+        }
+        getSharedPreferences("voice_settings", Context.MODE_PRIVATE).edit()
+            .putBoolean(PREF_TAB, conversation).apply()
     }
 
     /** Called by the fragment when the orb is tapped while disconnected. */
@@ -144,7 +169,8 @@ class MainActivity : AppCompatActivity() {
                     setConnected(true, label)
                 } else {
                     if (wasLink) keyboardFragment?.showConnectionLost()
-                    else Toast.makeText(this@MainActivity, getString(R.string.connect_failed_toast), Toast.LENGTH_LONG).show()
+                    else if (!onConversationTab)
+                        Toast.makeText(this@MainActivity, getString(R.string.connect_failed_toast), Toast.LENGTH_LONG).show()
                     setConnected(false, null)
                 }
             }

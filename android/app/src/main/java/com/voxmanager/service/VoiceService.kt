@@ -18,6 +18,9 @@ import androidx.core.app.NotificationCompat
 import androidx.media.app.NotificationCompat.MediaStyle
 import com.voxmanager.MainActivity
 import com.voxmanager.R
+import android.speech.SpeechRecognizer
+import android.util.Log
+import com.voxmanager.speech.ConversationRecorder
 import com.voxmanager.speech.SpeechManager
 import com.voxmanager.wifi.WifiKeyboardManager
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +42,10 @@ class VoiceService : Service() {
         // down, which on some devices (Galaxy S25 / Android 16) wedges it into an
         // endless ERROR_NO_MATCH loop. A brief post lets it reset cleanly.
         private const val RESTART_DELAY_MS = 150L
+        /** Before the classic path takes over: the failed piped recognizer is still being
+         *  torn down, and a session started in the same instant got ERROR 11 on the S25. */
+        private const val FALLBACK_DELAY_MS = 500L
+        private const val TAG = "VoiceService"
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -51,6 +58,21 @@ class VoiceService : Service() {
     private var speechManager: SpeechManager? = null
     private var wifiManager: WifiKeyboardManager? = null
     private var isListening = false
+
+    /**
+     * Android 13+: the app owns the microphone and pipes it into the recognizer, as in
+     * Conversation mode. With [speechManager] the recognizer owns the mic and stops
+     * after every phrase; whatever is said while it restarts never reaches the PC
+     * (phrase starts were lost). [speechManager] stays for Android 9-12, for phones
+     * without Android System Intelligence, and while its model for the language is
+     * still downloading.
+     */
+    private var piped: ConversationRecorder? = null
+    /** Language the piped path just failed on; the next start uses [speechManager] for
+     *  it once and then tries the piped path again (the model may have arrived). */
+    private var pipedFailedFor: String? = null
+    /** Recognizers kept alive while they download a language model we asked for. */
+    private val modelRequests = mutableMapOf<String, SpeechRecognizer>()
 
     // Streaming mode
     var streamingMode = false
@@ -119,6 +141,8 @@ class VoiceService : Service() {
         super.onDestroy()
         stopListening()
         speechManager?.cleanup()
+        modelRequests.values.forEach { runCatching { it.destroy() } }
+        modelRequests.clear()
     }
 
     fun setWifiManager(manager: WifiKeyboardManager) {
@@ -166,7 +190,8 @@ class VoiceService : Service() {
         isListening = true
         lastSentText = "" // Reset for new session
         updateNotification("Listening...")
-        speechManager?.startListening(recognitionLanguage())
+        val lang = recognitionLanguage()
+        if (!startPiped(lang)) speechManager?.startListening(lang)
         onListeningStateChanged?.invoke(true)
     }
 
@@ -175,9 +200,53 @@ class VoiceService : Service() {
 
         isListening = false
         mainHandler.removeCallbacksAndMessages(null)  // drop any pending auto-restart
+        piped?.stop()
+        piped = null
         speechManager?.stopListening()
         updateNotification("Ready")
         onListeningStateChanged?.invoke(false)
+    }
+
+    /** Starts the piped path; false when it can't run here (old Android, last failure). */
+    private fun startPiped(lang: String): Boolean {
+        if (!ConversationRecorder.isSupported()) return false
+        if (pipedFailedFor == lang) { pipedFailedFor = null; return false }
+        val r = ConversationRecorder(this, lang, pipedListener)
+        piped = r
+        r.start()
+        if (!r.isRunning()) { piped = null; return false }
+        return true
+    }
+
+    private val pipedListener = object : ConversationRecorder.Listener {
+        override fun onUtterance(text: String, startMillis: Long, endMillis: Long) {
+            updateNotification("Sent: \"$text\"")
+            serviceScope.launch { wifiManager?.sendText("$text ") }
+            onTextRecognized?.invoke(text)
+        }
+
+        override fun onPartial(text: String) {
+            if (text.isEmpty()) return
+            updateNotification("Hearing:", text)
+            onPartialResult?.invoke(text)
+        }
+
+        override fun onRms(rmsdB: Float) {
+            onRmsChanged?.invoke(rmsdB)
+        }
+
+        /** The piped path gave up. If the language model is missing, ask for it; either
+         *  way carry on with the classic path so the user is not left with nothing. */
+        override fun onFatalError(code: Int) {
+            val lang = recognitionLanguage()
+            piped = null
+            if (code == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE && lang !in modelRequests) {
+                ConversationRecorder.requestLanguage(this@VoiceService, lang)?.let { modelRequests[lang] = it }
+            }
+            Log.w(TAG, "piped dictation failed ($code) for $lang, using the classic path")
+            pipedFailedFor = lang
+            mainHandler.postDelayed({ if (isListening) speechManager?.startListening(lang) }, FALLBACK_DELAY_MS)
+        }
     }
 
     /** Re-arm the recognizer after a brief gap, but only if we're still listening
@@ -256,8 +325,12 @@ class VoiceService : Service() {
 
             override fun onError(errorCode: Int, errorMessage: String) {
                 // Auto-restart on recoverable errors
+                // 12/13 (language not supported / not on the phone): SpeechManager has
+                // already switched to the device's own recognizer, so carry on with it
+                // instead of stopping on the user's first tap.
                 if (isListening && (errorCode == android.speech.SpeechRecognizer.ERROR_NO_MATCH ||
-                            errorCode == android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) {
+                            errorCode == android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
+                            errorCode == 12 || errorCode == 13)) {
                     updateNotification("Listening...")
                     scheduleRestart()
                 } else if (isListening) {

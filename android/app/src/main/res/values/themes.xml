@@ -39,6 +39,31 @@
         <item name="android:textColor">#FF8A99</item>
     </style>
 
+    <!-- Mode tab on the main screen; the selected one is set to ink + bold in code -->
+    <style name="ModeTab">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingHorizontal">18dp</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:textColor">@color/faint</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <!-- Time window chip on a summary card -->
+    <style name="WindowChip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">28dp</item>
+        <item name="android:layout_marginEnd">6dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingHorizontal">11dp</item>
+        <item name="android:background">@drawable/bg_chip</item>
+        <item name="android:textColor">@color/muted</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
     <!-- Section label above each settings card -->
     <style name="SettingsLabel">
         <item name="android:layout_width">wrap_content</item>

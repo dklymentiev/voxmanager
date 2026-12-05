@@ -122,6 +122,74 @@
                 android:textSize="18sp" />
         </LinearLayout>
 
+        <!-- Translation target (Conversation mode) -->
+        <TextView
+            style="@style/SettingsLabel"
+            android:text="@string/translate_to" />
+
+        <LinearLayout
+            android:id="@+id/translateRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@drawable/bg_card"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingVertical="13dp"
+            android:paddingHorizontal="14dp"
+            android:layout_marginBottom="18dp">
+
+            <TextView
+                android:id="@+id/translateValue"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="@color/ink"
+                android:textSize="15sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="›"
+                android:textColor="@color/faint"
+                android:textSize="18sp" />
+        </LinearLayout>
+
+        <!-- Summary style (Conversation mode) -->
+        <TextView
+            style="@style/SettingsLabel"
+            android:text="@string/summary_style" />
+
+        <LinearLayout
+            android:id="@+id/summaryStyleRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@drawable/bg_card"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingVertical="13dp"
+            android:paddingHorizontal="14dp"
+            android:layout_marginBottom="18dp">
+
+            <TextView
+                android:id="@+id/summaryStyleValue"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="@color/ink"
+                android:textSize="15sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="›"
+                android:textColor="@color/faint"
+                android:textSize="18sp" />
+        </LinearLayout>
+
         <!-- Desktop app (where to get the PC server) -->
         <TextView
             style="@style/SettingsLabel"

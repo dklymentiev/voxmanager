@@ -22,6 +22,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.voxmanager.R
+import com.voxmanager.ai.LiveTranslator
+import com.voxmanager.ai.Summarizer
 import com.voxmanager.data.PairedPc
 import com.voxmanager.data.ServerStore
 import com.voxmanager.wifi.WifiKeyboardManager
@@ -43,6 +45,20 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var pcContainer: LinearLayout
     private lateinit var emptyPcs: TextView
     private lateinit var languageValue: TextView
+    private lateinit var summaryStyleValue: TextView
+    private lateinit var translateValue: TextView
+
+    /** Conversation translation targets (ML Kit codes), source is English. */
+    private val trLabels = arrayOf("Русский", "Українська", "Español", "Deutsch", "Français",
+        "Italiano", "Polski", "Português", "中文", "日本語")
+    private val trCodes = arrayOf("ru", "uk", "es", "de", "fr", "it", "pl", "pt", "zh", "ja")
+
+    /** Summary styles in display order, each with its name and one-line explanation. */
+    private val summaryStyles = listOf(
+        Triple(Summarizer.Style.NAMES, R.string.style_names, R.string.style_names_sub),
+        Triple(Summarizer.Style.ESSENTIALS, R.string.style_essentials, R.string.style_essentials_sub),
+        Triple(Summarizer.Style.NARRATIVE, R.string.style_narrative, R.string.style_narrative_sub),
+    )
 
     private val langLabels = arrayOf(
         "System default", "English (US)", "Русский", "Українська", "Español",
@@ -65,6 +81,10 @@ class SettingsActivity : AppCompatActivity() {
         applyTitleGradient(findViewById(R.id.settingsTitle))
         findViewById<View>(R.id.backButton).setOnClickListener { finish() }
         findViewById<View>(R.id.languageRow).setOnClickListener { pickLanguage() }
+        summaryStyleValue = findViewById(R.id.summaryStyleValue)
+        translateValue = findViewById(R.id.translateValue)
+        findViewById<View>(R.id.translateRow).setOnClickListener { pickTranslateTarget() }
+        findViewById<View>(R.id.summaryStyleRow).setOnClickListener { pickSummaryStyle() }
         findViewById<View>(R.id.addPcRow).setOnClickListener {
             startActivity(Intent(this, PairActivity::class.java))
         }
@@ -78,6 +98,8 @@ class SettingsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         updateLanguageRow()
+        updateSummaryStyleRow()
+        updateTranslateRow()
         probeConnection()
     }
 
@@ -245,6 +267,81 @@ class SettingsActivity : AppCompatActivity() {
         val code = prefs().getString("recognition_language", "") ?: ""
         val idx = langCodes.indexOf(code).coerceAtLeast(0)
         languageValue.text = if (idx == 0) getString(R.string.language_system_default) else langLabels[idx]
+    }
+
+    // ---- Translation target (bottom sheet) ----
+
+    private fun currentTarget() = prefs().getString(LiveTranslator.PREF_TARGET, null) ?: LiveTranslator.DEFAULT_TARGET
+
+    private fun updateTranslateRow() {
+        translateValue.text = trLabels[trCodes.indexOf(currentTarget()).coerceAtLeast(0)]
+    }
+
+    private fun pickTranslateTarget() {
+        val sheet = BottomSheetDialog(this)
+        val view = LayoutInflater.from(this).inflate(R.layout.sheet_language, null)
+        view.findViewById<TextView>(R.id.sheetTitle).text = getString(R.string.translate_to)
+        val list = view.findViewById<LinearLayout>(R.id.langContainer)
+        val current = currentTarget()
+        for (i in trLabels.indices) {
+            val row = LayoutInflater.from(this).inflate(R.layout.item_language, list, false)
+            val selected = trCodes[i] == current
+            row.findViewById<TextView>(R.id.langLabel).apply {
+                text = trLabels[i]
+                if (selected) setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.white))
+            }
+            row.findViewById<TextView>(R.id.langCheck).visibility = if (selected) View.VISIBLE else View.GONE
+            row.setOnClickListener {
+                prefs().edit().putString(LiveTranslator.PREF_TARGET, trCodes[i]).apply()
+                updateTranslateRow()
+                sheet.dismiss()
+            }
+            list.addView(row)
+        }
+        sheet.setContentView(view)
+        (view.parent as View).setBackgroundColor(Color.TRANSPARENT)
+        sheet.show()
+    }
+
+    // ---- Summary style (bottom sheet, same look as the language picker) ----
+
+    private fun currentStyle() = Summarizer.Style.of(prefs().getString(Summarizer.PREF_STYLE, null))
+
+    private fun updateSummaryStyleRow() {
+        summaryStyleValue.text = getString(summaryStyles.first { it.first == currentStyle() }.second)
+    }
+
+    private fun pickSummaryStyle() {
+        val sheet = BottomSheetDialog(this)
+        val view = LayoutInflater.from(this).inflate(R.layout.sheet_language, null)
+        view.findViewById<TextView>(R.id.sheetTitle).text = getString(R.string.summary_style)
+        val list = view.findViewById<LinearLayout>(R.id.langContainer)
+        val current = currentStyle()
+        for ((style, name, sub) in summaryStyles) {
+            val row = LayoutInflater.from(this).inflate(R.layout.item_language, list, false)
+            val selected = style == current
+            row.findViewById<TextView>(R.id.langLabel).apply {
+                // Name, and under it one sentence on what this style writes.
+                val label = android.text.SpannableStringBuilder(getString(name)).append("\n")
+                val start = label.length
+                label.append(getString(sub))
+                label.setSpan(android.text.style.ForegroundColorSpan(ContextCompat.getColor(this@SettingsActivity, R.color.muted)),
+                    start, label.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                label.setSpan(android.text.style.RelativeSizeSpan(0.82f), start, label.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                text = label
+                if (selected) setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.white))
+            }
+            row.findViewById<TextView>(R.id.langCheck).visibility = if (selected) View.VISIBLE else View.GONE
+            row.setOnClickListener {
+                prefs().edit().putString(Summarizer.PREF_STYLE, style.key).apply()
+                updateSummaryStyleRow()
+                sheet.dismiss()
+            }
+            list.addView(row)
+        }
+        sheet.setContentView(view)
+        (view.parent as View).setBackgroundColor(Color.TRANSPARENT)
+        sheet.show()
     }
 
     private fun pickLanguage() {

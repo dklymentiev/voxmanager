@@ -198,6 +198,9 @@ class KeyboardFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        // The link may have come up while the Conversation tab was showing (this
+        // fragment detached, so setConnected skipped the service start): start it now.
+        if (isConnected) startPersistentService()
         updateConnectionUi()
         Intent(requireContext(), VoiceService::class.java).also { intent ->
             requireContext().bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)

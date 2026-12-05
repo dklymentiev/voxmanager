@@ -43,6 +43,30 @@ class SpeechManager(private val context: Context) {
         // device-default engine entirely.
         private const val REBUILD_AFTER_NO_MATCH = 2
         private const val FALLBACK_AFTER_NO_MATCH = 5
+
+        /** Android System Intelligence, the one recognizer the piped path runs on (see
+         *  [ConversationRecorder]), or null when this device has none. */
+        fun findOnDeviceRecognizer(context: Context): ComponentName? =
+            trustedRecognizers(context).firstOrNull { it.packageName == PREFERRED_PACKAGES[0] }
+
+        /** Find a trusted recognizer service installed on this device, or null. */
+        fun findPreferredRecognizer(context: Context): ComponentName? =
+            trustedRecognizers(context).firstOrNull()
+
+        /** Trusted recognizer services installed on this device, most preferred first. */
+        fun trustedRecognizers(context: Context): List<ComponentName> {
+            return try {
+                val services = context.packageManager.queryIntentServices(
+                    Intent(RecognitionService.SERVICE_INTERFACE), 0)
+                PREFERRED_PACKAGES.mapNotNull { pkg ->
+                    services.firstOrNull { it.serviceInfo?.packageName == pkg }
+                        ?.let { ComponentName(it.serviceInfo.packageName, it.serviceInfo.name) }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "queryIntentServices failed: ${e.message}")
+                emptyList()
+            }
+        }
     }
 
     interface SpeechListener {
@@ -165,7 +189,7 @@ class SpeechManager(private val context: Context) {
     /** (Re)build the recognizer, optionally pinned to a trusted package. */
     private fun createRecognizer(preferGoogle: Boolean) {
         try { speechRecognizer?.destroy() } catch (_: Exception) {}
-        val comp = if (preferGoogle) findPreferredRecognizer() else null
+        val comp = if (preferGoogle) findPreferredRecognizer(context) else null
         speechRecognizer = try {
             if (comp != null) SpeechRecognizer.createSpeechRecognizer(context, comp)
             else SpeechRecognizer.createSpeechRecognizer(context)
@@ -176,22 +200,6 @@ class SpeechManager(private val context: Context) {
         speechRecognizer?.setRecognitionListener(recognitionListener)
         usingPreferred = comp != null
         Log.d(TAG, "Using recognizer: ${comp?.flattenToShortString() ?: "device-default"}")
-    }
-
-    /** Find a trusted recognizer service installed on this device, or null. */
-    private fun findPreferredRecognizer(): ComponentName? {
-        return try {
-            val services = context.packageManager.queryIntentServices(
-                Intent(RecognitionService.SERVICE_INTERFACE), 0)
-            for (pkg in PREFERRED_PACKAGES) {
-                val s = services.firstOrNull { it.serviceInfo?.packageName == pkg }
-                if (s != null) return ComponentName(s.serviceInfo.packageName, s.serviceInfo.name)
-            }
-            null
-        } catch (e: Exception) {
-            Log.w(TAG, "queryIntentServices failed: ${e.message}")
-            null
-        }
     }
 
     fun startListening(languageCode: String = "en-US") {

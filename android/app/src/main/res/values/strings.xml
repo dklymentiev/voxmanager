@@ -17,6 +17,61 @@
     <string name="prompt_tap_wave">Tap the wave\nto start talking</string>
     <string name="cd_wave_button">Start or stop recording</string>
 
+    <!-- Mode tabs -->
+    <string name="tab_dictation">Dictation</string>
+    <string name="tab_conversation">Conversation</string>
+
+    <!-- Conversation mode -->
+    <string name="conv_prompt">Tap the red dot at the top\nto transcribe the conversation around you</string>
+    <string name="cd_conv_button">Start or stop transcribing</string>
+    <string name="conv_new">New conversation</string>
+    <string name="conv_new_started">New conversation started</string>
+    <string name="conv_stop">Stop transcribing</string>
+    <string name="conv_more">More</string>
+    <string name="conv_share_transcript">Share transcript</string>
+    <string name="conv_share_subject">Conversation transcript</string>
+
+    <!-- Summaries (Gemini Nano, on the phone) -->
+    <string name="summarize">Summarize</string>
+    <string name="summary_title">Summary · %1$s</string>
+    <string name="summary_share">Share summary</string>
+    <string name="summary_delete">Delete summary</string>
+    <string name="summary_deleted">Summary deleted</string>
+    <string name="summary_undo">Undo</string>
+    <string name="summary_working">Summarizing…</string>
+    <string name="summary_empty">Nothing was said in this window.</string>
+    <string name="summary_nothing_new">Nothing new since the last summary</string>
+    <string name="summary_failed">Couldn\'t summarize: %1$s</string>
+    <string name="summary_blocked">The phone\'s AI declined to answer this time (its safety filter). Tap a window above to try again.</string>
+    <string name="summary_share_subject">Conversation summary</string>
+    <string name="conv_translate">Translate</string>
+    <string name="translate_downloading">Downloading the %1$s translation model (about 30 MB)…</string>
+    <string name="translate_failed">Couldn\'t get the translation model: %1$s</string>
+    <string name="translate_to">Translate to</string>
+    <string name="summary_style">Summary style</string>
+    <string name="style_names">Facts, with names</string>
+    <string name="style_names_sub">The content; a person is named only when their name was said aloud.</string>
+    <string name="style_essentials">Facts only</string>
+    <string name="style_essentials_sub">The content: numbers, times, decisions. Nobody is mentioned.</string>
+    <string name="style_narrative">Who said what</string>
+    <string name="style_narrative_sub">Third person: one participant suggested, another objected.</string>
+    <string name="window_since">Since last</string>
+    <string name="window_m5">5 min</string>
+    <string name="window_h1">1 hour</string>
+    <string name="window_all">All</string>
+    <string name="window_since_long">since last summary</string>
+    <string name="window_m5_long">last 5 minutes</string>
+    <string name="window_h1_long">last hour</string>
+    <string name="window_all_long">whole conversation</string>
+    <string name="conv_kept">Kept on this phone for 3 days</string>
+    <string name="conv_kept_short">kept 3 days</string>
+    <plurals name="conv_phrases">
+        <item quantity="one">%1$d phrase</item>
+        <item quantity="other">%1$d phrases</item>
+    </plurals>
+    <string name="conv_needs_android13">Conversation mode needs Android 13 or newer</string>
+    <string name="conv_error">Can\'t transcribe here (error %1$d)</string>
+
     <!-- Connection dialog -->
     <string name="connect">Connect</string>
     <string name="disconnect">Disconnect</string>

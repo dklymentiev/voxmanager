@@ -21,8 +21,12 @@ android {
         applicationId = "com.voxmanager"
         minSdk = 28
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.4.0"
+
+        // ML Kit translation ships a 11-17 MB native library per CPU type. Real phones
+        // are ARM; the x86 copies only serve emulators and added ~34 MB to the APK.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -58,13 +62,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
-    kotlinOptions {
-        jvmTarget = "11"
-    }
-
     buildFeatures {
         viewBinding = true
     }
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) }
 }
 
 dependencies {
@@ -82,4 +86,8 @@ dependencies {
     // Pairing v3 key exchange: X25519 + HKDF (pure-Java lightweight API, no JCA
     // provider registration, so it won't clash with Android's bundled BouncyCastle).
     implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
+    // Conversation summaries with Gemini Nano on the phone (needs Kotlin 2.4, see root build)
+    implementation("com.google.mlkit:genai-prompt:1.0.0-beta5")
+    // Conversation translation on the phone (language models downloaded once, then offline)
+    implementation("com.google.mlkit:translate:17.0.3")
 }

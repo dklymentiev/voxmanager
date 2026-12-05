@@ -4,7 +4,55 @@ All notable changes to Vox Manager are recorded here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/). App `versionName` mirrors these.
 
-## [Unreleased]
+## [1.4.0] - 2026-12-04
+
+Android app only; the PC server stays at 1.3.0 and works with it unchanged.
+
+### Added
+- **Conversation mode.** A second tab next to Dictation transcribes the room
+  continuously, on the phone and without a PC; nothing is sent to the computer. The
+  transcript is kept only on the phone and deleted three days after its last line.
+  Listening stops when the screen is left. Android 13 or newer.
+  - Continuous recognition: the app keeps the microphone open and streams the audio
+    into Google's recognizer (`EXTRA_AUDIO_SOURCE`), so one session runs for the whole
+    conversation. Letting the recognizer own the microphone, as dictation does, loses
+    whatever is said while it restarts after each phrase.
+  - The transcript is cut into paragraphs at a real pause or after about 200
+    characters, so it reads in short blocks; the screen follows new words unless you
+    scroll up.
+  - Top row: phrase count, or a pulsing red dot and a timer while recording; translate
+    toggle; one start/stop button; a menu with New conversation, Share transcript and
+    Settings. No live waveform in this mode: it pulled the eye while reading.
+  - **Summaries with Gemini Nano, on the phone.** "Summarize" adds a card to the
+    transcript covering everything since the previous summary; on the card the window
+    switches to the last 5 minutes, the last hour or the whole conversation; Share sends
+    it to mail or a messenger; a card can be deleted, with Undo. The length follows the
+    amount of talk. Three styles in Settings: facts with names (a person is named only
+    when the name was said aloud), facts only, who said what. Phones without Gemini Nano
+    do not show the button.
+  - **Translation with ML Kit, on the phone.** The translate toggle shows a translation
+    under every paragraph; with it off, tapping a paragraph translates just that one.
+    A summary card has its own translate button; Share then sends the translation.
+    Target language in Settings (Russian by default); the language model, about 30 MB,
+    is downloaded once and then works offline.
+
+### Fixed
+- **Dictation no longer drops the start of a phrase after a short pause** (Android 13+,
+  on phones with Android System Intelligence). It now records continuously like
+  Conversation mode, and each phrase goes to the PC once, as the recognizer's final
+  text. Other phones keep the previous recognition path.
+- **Dictation no longer types a phrase twice.** Only the recognizer's final result for
+  a phrase is sent; the live preview on the phone is never typed.
+- **Dictation in a language the on-device recognizer has not downloaded yet** (seen for
+  Russian on a Galaxy S25): the app asks Android to download it and meanwhile uses the
+  previous recognition path instead of stopping.
+
+### Changed
+- Kotlin 1.9.23 to 2.4.21 (needed by ML Kit GenAI).
+- The APK carries native code for ARM only (`arm64-v8a`, `armeabi-v7a`): the
+  translation library would otherwise add about 34 MB of x86 code that only emulators
+  use. The release APK is about 50 MB (was about 20 MB) because of the translation and
+  Gemini Nano client libraries.
 
 ## [1.3.0] - 2026-07-30
 
